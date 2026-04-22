@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>From prompt to front door — a Zillow ChatGPT buyer journey</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #FFFFFF; }
+  body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1A1A1A; }
+  .zh-root * { box-sizing: border-box; }
+  .zh-root { max-width: 720px; margin: 0 auto; padding: 1.25rem 1rem; }
+  .zh-head { margin: 0 0 1.25rem; }
+  .zh-title { font-size: 22px; font-weight: 500; margin: 0 0 4px; letter-spacing: -0.01em; color: #1A1A1A; }
+  .zh-subtitle { font-size: 14px; color: #5F5E5A; margin: 0; line-height: 1.5; }
+
+  .zh-popup { background: #FFFFFF; border: 0.5px solid rgba(0, 0, 0, 0.18); border-radius: 12px; padding: 1.25rem 1.5rem; min-height: 420px; margin-bottom: 1.25rem; position: relative; overflow: hidden; }
+  .zh-progress { position: absolute; top: 0; left: 0; right: 0; height: 2px; background: rgba(0, 0, 0, 0.08); opacity: 0; transition: opacity 0.2s ease; }
+  .zh-progress.active { opacity: 1; }
+  .zh-progress-fill { height: 100%; width: 0%; background: #185FA5; }
+  .zh-progress.active .zh-progress-fill { animation: zh-fill 4800ms linear forwards; }
+  @keyframes zh-fill { from { width: 0%; } to { width: 100%; } }
+
+  .zh-popup-meta { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 12px; }
+  .zh-position { font-size: 11px; color: #888780; font-weight: 500; letter-spacing: 0.02em; }
+  .zh-stage-title { font-size: 18px; font-weight: 500; margin: 0 0 6px; color: #0C447C; }
+  .zh-summary { font-size: 14px; color: #5F5E5A; margin: 0 0 14px; line-height: 1.5; }
+  .zh-prompt { background: #F5F4EE; border-radius: 8px; padding: 10px 14px; font-family: Georgia, "Times New Roman", serif; font-size: 14px; font-style: italic; line-height: 1.55; margin-bottom: 14px; color: #1A1A1A; }
+  .zh-prompt::before { content: '"'; opacity: 0.4; margin-right: 2px; }
+  .zh-prompt::after { content: '"'; opacity: 0.4; margin-left: 2px; }
+  .zh-prompt.hidden { display: none; }
+  .zh-field { margin-bottom: 14px; }
+  .zh-field-label { font-size: 11px; font-weight: 500; color: #888780; letter-spacing: 0.02em; display: block; margin-bottom: 4px; }
+  .zh-field-text { font-size: 14px; line-height: 1.6; color: #1A1A1A; margin: 0; }
+  #zh-happens p + p { margin-top: 10px; }
+  .zh-insight { border-radius: 8px; padding: 12px 14px; font-size: 13px; line-height: 1.55; background: #E6F1FB; color: #0C447C; }
+  .zh-insight-label { font-size: 11px; font-weight: 500; display: block; margin-bottom: 4px; opacity: 0.75; letter-spacing: 0.02em; }
+
+  .zh-controls { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; }
+  .zh-controls button { background: #FFFFFF; border: 0.5px solid rgba(0, 0, 0, 0.25); border-radius: 8px; color: #1A1A1A; font-family: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s ease, transform 0.1s ease; }
+  .zh-controls button:hover:not(:disabled) { background: #F5F4EE; }
+  .zh-controls button:active:not(:disabled) { transform: scale(0.98); }
+  .zh-controls button:disabled { opacity: 0.35; cursor: not-allowed; }
+  .zh-controls .zh-play { min-width: 96px; justify-content: center; }
+  .zh-controls svg { width: 12px; height: 12px; flex-shrink: 0; }
+
+  .zh-track { margin: 28px 0 0; }
+  .zh-track-inner { position: relative; height: 60px; margin: 0 28px; --current: 0; }
+  .zh-line { position: absolute; top: 50%; left: 0; right: 0; height: 2px; background: rgba(0, 0, 0, 0.12); transform: translateY(-50%); border-radius: 1px; }
+
+  .zh-station { position: absolute; top: 50%; left: calc(100% / 5 * var(--idx)); transform: translate(-50%, -50%); width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--accent); background: #FFFFFF; cursor: pointer; padding: 0; transition: transform 0.2s ease, background 0.2s ease; z-index: 2; }
+  .zh-station:hover { transform: translate(-50%, -50%) scale(1.3); }
+  .zh-station.passed { background: var(--accent); }
+  .zh-station.s1 { --accent: #042C53; }
+  .zh-station.s2 { --accent: #0C447C; }
+  .zh-station.s3 { --accent: #185FA5; }
+  .zh-station.s4 { --accent: #378ADD; }
+  .zh-station.s5 { --accent: #85B7EB; }
+  .zh-station.s6 { --accent: #B5D4F4; }
+
+  .zh-avatar { position: absolute; top: 50%; left: calc(100% / 5 * var(--current)); transform: translate(-50%, -50%); transition: left 0.5s cubic-bezier(0.4, 0, 0.2, 1); width: 40px; height: 40px; border-radius: 50%; background: #E6F1FB; border: 2px solid var(--accent, #185FA5); display: flex; align-items: center; justify-content: center; z-index: 3; pointer-events: none; color: #0C447C; }
+  .zh-avatar.s1 { --accent: #042C53; }
+  .zh-avatar.s2 { --accent: #0C447C; }
+  .zh-avatar.s3 { --accent: #185FA5; }
+  .zh-avatar.s4 { --accent: #378ADD; }
+  .zh-avatar.s5 { --accent: #85B7EB; color: #185FA5; }
+  .zh-avatar.s6 { --accent: #B5D4F4; color: #185FA5; }
+  .zh-avatar-body { width: 22px; height: 22px; }
+
+  .zh-station-num { position: absolute; top: calc(50% + 16px); transform: translateX(-50%); font-size: 11px; color: #888780; font-weight: 500; pointer-events: none; }
+
+  @media (max-width: 480px) {
+    .zh-station-num { display: none; }
+    .zh-popup { padding: 1rem 1.1rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="zh-root">
+  <div class="zh-head">
+    <h3 class="zh-title">From prompt to front door</h3>
+    <p class="zh-subtitle">A homebuyer's path through Zillow's ChatGPT app and AI mode. Press play to watch the journey, or click any station.</p>
+  </div>
+
+  <div class="zh-popup" id="zh-popup">
+    <div class="zh-progress" id="zh-progress"><div class="zh-progress-fill"></div></div>
+    <div class="zh-popup-meta">
+      <span class="zh-position" id="zh-position">Step 1 of 6</span>
+    </div>
+    <h4 class="zh-stage-title" id="zh-stage-title">Getting curious</h4>
+    <p class="zh-summary" id="zh-summary">A casual housing question becomes the start of the funnel.</p>
+    <div class="zh-prompt" id="zh-prompt">Show me listings in Austin with 3 bedrooms, 2 bathrooms, that's under $1M.</div>
+    <div class="zh-field">
+      <span class="zh-field-label">What happens</span>
+      <div id="zh-happens"></div>
+    </div>
+    <div class="zh-insight">
+      <span class="zh-insight-label">Additional insights</span>
+      <span id="zh-insight-text"></span>
+    </div>
+  </div>
+
+  <div class="zh-controls">
+    <button id="zh-prev" aria-label="Previous stage">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4L6 8l4 4"/></svg>
+      <span>Prev</span>
+    </button>
+    <button id="zh-play" class="zh-play" aria-label="Play">
+      <svg id="zh-play-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M4 3l9 5-9 5z"/></svg>
+      <span id="zh-play-label">Play</span>
+    </button>
+    <button id="zh-next" aria-label="Next stage">
+      <span>Next</span>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>
+    </button>
+  </div>
+
+  <div class="zh-track">
+    <div class="zh-track-inner" id="zh-track-inner">
+      <div class="zh-line"></div>
+
+      <button class="zh-station s1 passed" data-idx="0" style="--idx: 0;" aria-label="Step 1"></button>
+      <button class="zh-station s2" data-idx="1" style="--idx: 1;" aria-label="Step 2"></button>
+      <button class="zh-station s3" data-idx="2" style="--idx: 2;" aria-label="Step 3"></button>
+      <button class="zh-station s4" data-idx="3" style="--idx: 3;" aria-label="Step 4"></button>
+      <button class="zh-station s5" data-idx="4" style="--idx: 4;" aria-label="Step 5"></button>
+      <button class="zh-station s6" data-idx="5" style="--idx: 5;" aria-label="Step 6"></button>
+
+      <span class="zh-station-num" style="left: 0%;">1</span>
+      <span class="zh-station-num" style="left: 20%;">2</span>
+      <span class="zh-station-num" style="left: 40%;">3</span>
+      <span class="zh-station-num" style="left: 60%;">4</span>
+      <span class="zh-station-num" style="left: 80%;">5</span>
+      <span class="zh-station-num" style="left: 100%;">6</span>
+
+      <div class="zh-avatar s1" id="zh-avatar">
+        <svg class="zh-avatar-body" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M12 14c-4.4 0-8 2.7-8 6v2h16v-2c0-3.3-3.6-6-8-6z"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function() {
+    var stages = [
+      {
+        cls: 's1',
+        title: 'Getting curious',
+        summary: 'A casual housing question becomes the start of the funnel.',
+        prompt: "Show me listings in Austin with 3 bedrooms, 2 bathrooms, that's under $1M.",
+        happens: [
+          "Zillow launched its ChatGPT app in October 2025, becoming the first portal to do so. To get started, buyers must add Zillow to their list of app connections and toggle Zillow in the \u201CAsk Anything\u201D bar before asking about listings.",
+          "From there, Zillow will provide a map of all listings that match their search criteria. At the bottom of the map, Zillow provides a scrollable banner of listings that displays a hero image, the asking price, the address, and other key information."
+        ],
+        insight: "\u201CPeople are already using AI to make everyday decisions,\u201D Zillow Head of AI Josh Weisberg said in October. \u201CBy bringing Zillow into ChatGPT, we\u2019re making it just as natural to ask about homes \u2014 and simple to take action on Zillow. This builds on two decades of using AI and technology to make moving easier.\u201D"
+      },
+      {
+        cls: 's2',
+        title: 'Getting specific',
+        summary: 'Homebuyers refine their search with questions about affordability and market insights.',
+        prompt: "Can you tell me about the most popular neighborhoods in Austin? Which of these neighborhoods are family-friendly? Can you show me homes with a large backyard? Which listings can I afford?",
+        happens: [
+          "Homebuyers can refine their search further by asking questions about neighborhood insights, broader market trends, and nearby amenities. Buyers can click \u201CGet My BuyAbility,\u201D and provide their income, monthly debt payments, credit score, and down payment to get affordability insights."
+        ],
+        insight: "There are some questions that ChatGPT may not be able to answer, depending on how a buyer asks them. For example, if a buyer asks about a large backyard and the listings don\u2019t include that specific information, ChatGPT will redirect them to ask about lot size, which provides context about how big a backyard might be."
+      },
+      {
+        cls: 's3',
+        title: 'The handoff',
+        summary: "Buyers can schedule a tour or contact an agent inside ChatGPT \u2014 or jump over to Zillow's homepage.",
+        prompt: null,
+        happens: [
+          "Each Zillow listing on ChatGPT includes prompts to \u201CSchedule a Tour\u201D or \u201CContact a Buyer\u2019s Agent.\u201D Buyers can follow through with either option within the ChatGPT app, or they can click the \u201COpen in Zillow\u201D tab in the top right corner of their chat to continue their search on the Zillow homepage."
+        ],
+        insight: "Zillow\u2019s ChatGPT app learns about homebuyers over time, enabling them to start and stop their search as many times as they want without having to start over. Zillow\u2019s ChatGPT app is a good starting point, but it can feel stilted for homebuyers on the free tier, which is where Zillow\u2019s AI mode comes in."
+      },
+      {
+        cls: 's4',
+        title: 'Going deeper with AI mode',
+        summary: 'AI mode lets buyers skip manual filters and search in natural language.',
+        prompt: "Can you estimate renovation costs? How have prices been trending in Austin? How competitive is the market? What does a strong offer look like?",
+        happens: [
+          "While ChatGPT may be good enough for a homebuyer who\u2019s more curious than serious, Zillow\u2019s AI mode enables buyers to go as deep as their imaginations will take them. The feature allows buyers to skip manual filters and find what they want through natural language search."
+        ],
+        insight: "AI mode is being rolled out in phases, so it isn\u2019t available in all markets. The feature answers the same questions as Zillow\u2019s ChatGPT app, but provides much deeper affordability and market insights based on BuyAbility, Zestimate, and other Zillow data. The temporary downside to AI mode is that it isn\u2019t available to all homebuyers. The portal is rolling out the feature in phases throughout 2026."
+      },
+      {
+        cls: 's5',
+        title: 'Keeping homebuyers engaged',
+        summary: 'AI mode wraps a bow around the Zillow ecosystem and remembers the buyer.',
+        prompt: null,
+        happens: [
+          "AI mode just isn\u2019t another cool tool \u2014 it wraps a bow around the Zillow ecosystem, enabling homebuyers to conduct deeper searches, schedule tours, connect with an agent, and secure Zillow Home Loans financing in a more streamlined experience.",
+          "AI mode keeps track of what homebuyers are looking for and remembers what buyers share about their personal lives, such as whether they have children, pets, or special interests like cycling or running. The feature keeps those tidbits in mind as it answers buyers\u2019 questions and guides them deeper into market data with follow-up questions."
+        ],
+        insight: "\u201CWe\u2019re connecting the entire housing journey with AI in a way that hasn\u2019t been possible before,\u201D Zillow CEO Jeremy Wacksman said of AI mode in March. \u201CBecause Zillow operates across search, touring, financing, connections to professionals, transacting, and closing, we can turn insight and data into real-world action, helping people move from discovery to keys in hand.\u201D"
+      },
+      {
+        cls: 's6',
+        title: 'What does it mean for agents?',
+        summary: "The endgame is a buyer who acts \u2014 and agents may meet more informed shoppers.",
+        prompt: null,
+        happens: [
+          "The endgame for Zillow\u2019s ChatGPT and AI mode features is that homebuyers, obviously, take an action: schedule a tour using ShowingTime+, connect with a Zillow Premier agent, or get a Zillow Home Loan.",
+          "However, agents operating outside of the Zillow ecosystem may find that buyers are coming to the table with a clearer understanding of what they want and what they can afford.",
+          "A March 2026 investor deck included insights from three Zillow users who used AI mode \u2014 one buyer actively used the tool for 14 consecutive days and had 176 conversations. Another buyer had fewer conversations \u2014 just 45 \u2014 but quickly zeroed in on a condo that he kept revisiting on Zillow.com."
+        ],
+        insight: "A Zillow spokesperson told Inman they didn\u2019t have any metrics on whether AI mode users request tours or connect with agents faster than non-AI users, as the feature \u201Cis still in early beta.\u201D However, they said, \u201Csignals are encouraging,\u201D noting that \u201Cusers who engage with AI mode before connecting with an agent appear to be more prepared and higher-intent when they make that connection.\u201D"
+      }
+    ];
+
+    var current = 0;
+    var autoplayTimer = null;
+    var AUTOPLAY_MS = 4800;
+
+    var trackInner = document.getElementById('zh-track-inner');
+    var avatar = document.getElementById('zh-avatar');
+    var position = document.getElementById('zh-position');
+    var stageTitle = document.getElementById('zh-stage-title');
+    var summary = document.getElementById('zh-summary');
+    var prompt = document.getElementById('zh-prompt');
+    var happens = document.getElementById('zh-happens');
+    var insightText = document.getElementById('zh-insight-text');
+    var progress = document.getElementById('zh-progress');
+    var progressFill = progress.querySelector('.zh-progress-fill');
+    var prevBtn = document.getElementById('zh-prev');
+    var nextBtn = document.getElementById('zh-next');
+    var playBtn = document.getElementById('zh-play');
+    var playLabel = document.getElementById('zh-play-label');
+    var playIcon = document.getElementById('zh-play-icon');
+    var stations = document.querySelectorAll('.zh-station');
+
+    function restartProgressAnimation() {
+      progress.classList.remove('active');
+      void progressFill.offsetWidth;
+      if (autoplayTimer) progress.classList.add('active');
+    }
+
+    function renderHappens(paragraphs) {
+      happens.innerHTML = '';
+      paragraphs.forEach(function(para) {
+        var p = document.createElement('p');
+        p.className = 'zh-field-text';
+        p.textContent = para;
+        happens.appendChild(p);
+      });
+    }
+
+    function render(idx) {
+      current = idx;
+      var s = stages[idx];
+
+      trackInner.style.setProperty('--current', idx);
+      avatar.className = 'zh-avatar ' + s.cls;
+      position.textContent = 'Step ' + (idx + 1) + ' of 6';
+      stageTitle.textContent = s.title;
+      summary.textContent = s.summary;
+
+      if (s.prompt) {
+        prompt.textContent = s.prompt;
+        prompt.classList.remove('hidden');
+      } else {
+        prompt.classList.add('hidden');
+      }
+
+      renderHappens(s.happens);
+      insightText.textContent = s.insight;
+
+      stations.forEach(function(st, i) {
+        if (i <= idx) st.classList.add('passed');
+        else st.classList.remove('passed');
+      });
+
+      prevBtn.disabled = idx === 0;
+      nextBtn.disabled = idx === stages.length - 1;
+
+      if (idx === stages.length - 1 && autoplayTimer) {
+        stopAutoplay();
+        updatePlayButton('replay');
+      } else {
+        restartProgressAnimation();
+      }
+    }
+
+    function updatePlayButton(state) {
+      if (state === 'playing') {
+        playLabel.textContent = 'Pause';
+        playIcon.innerHTML = '<path d="M4 3h3v10H4zM9 3h3v10H9z"/>';
+        playBtn.setAttribute('aria-label', 'Pause');
+      } else if (state === 'replay') {
+        playLabel.textContent = 'Replay';
+        playIcon.innerHTML = '<path d="M8 3V1L5 4l3 3V5a3 3 0 1 1-3 3H3a5 5 0 1 0 5-5z"/>';
+        playBtn.setAttribute('aria-label', 'Replay');
+      } else {
+        playLabel.textContent = 'Play';
+        playIcon.innerHTML = '<path d="M4 3l9 5-9 5z"/>';
+        playBtn.setAttribute('aria-label', 'Play');
+      }
+    }
+
+    function startAutoplay() {
+      if (current === stages.length - 1) render(0);
+      updatePlayButton('playing');
+      progress.classList.add('active');
+      restartProgressAnimation();
+      autoplayTimer = setInterval(function() {
+        if (current < stages.length - 1) {
+          render(current + 1);
+        } else {
+          stopAutoplay();
+          updatePlayButton('replay');
+        }
+      }, AUTOPLAY_MS);
+    }
+
+    function stopAutoplay() {
+      if (autoplayTimer) {
+        clearInterval(autoplayTimer);
+        autoplayTimer = null;
+      }
+      progress.classList.remove('active');
+      if (current < stages.length - 1) updatePlayButton('idle');
+    }
+
+    playBtn.addEventListener('click', function() {
+      if (autoplayTimer) stopAutoplay();
+      else startAutoplay();
+    });
+
+    prevBtn.addEventListener('click', function() {
+      if (autoplayTimer) stopAutoplay();
+      if (current > 0) render(current - 1);
+      updatePlayButton('idle');
+    });
+    nextBtn.addEventListener('click', function() {
+      if (autoplayTimer) stopAutoplay();
+      if (current < stages.length - 1) render(current + 1);
+      if (current === stages.length - 1) updatePlayButton('replay');
+      else updatePlayButton('idle');
+    });
+    stations.forEach(function(st) {
+      st.addEventListener('click', function() {
+        if (autoplayTimer) stopAutoplay();
+        var idx = parseInt(st.getAttribute('data-idx'), 10);
+        render(idx);
+        if (idx === stages.length - 1) updatePlayButton('replay');
+        else updatePlayButton('idle');
+      });
+    });
+
+    render(0);
+  })();
+</script>
+
+</body>
+</html>
